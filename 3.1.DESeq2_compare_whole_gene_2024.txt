@@ -1,0 +1,35 @@
+
+##### Hippocampus: WT vs KO ###### 
+library("DESeq2")
+options(width=300)
+countData <- read.table("Merged_Abdel2023_DRG_Ctrl_Treat_exonic_gene_Jerry.xls",sep="\t",header=T,row.names=1)
+countData[1:5,]
+countData2 <- countData[,1:6]
+countData2[1:5,]
+
+colData2 <- data.frame(condition=c(
+  "Ctrl","Ctrl","Ctrl",
+  "Treat","Treat","Treat"),
+  row.names=c(
+  "Ctrl_rep1","Ctrl_rep2","Ctrl_rep3",
+  "Treat_rep1","Treat_rep2","Treat_rep3"))
+colData2
+
+dds <- DESeqDataSetFromMatrix(countData=countData2, colData=colData2, design=~condition)
+# keep <- rowSums(counts(dds)) >= 10 ## at least 10 reads total
+keep <- rowSums(counts(dds) >= 10) >= 3
+dds <- dds[keep,]
+dds <- DESeq(dds) # Wald significance tests
+# dds <- DESeq(dds, test="LRT", reduced=~1) ## likelihood ratio test
+
+res <- results(dds,contrast=c("condition","Treat","Ctrl"),alpha=0.05)
+resOrdered <- res[order(res$padj),]
+head(resOrdered)
+dim(as.data.frame(resOrdered))
+
+sum(resOrdered$padj < 0.1, na.rm=TRUE) ## Total DEG 107
+sum(resOrdered$padj < 0.1 & resOrdered$log2FoldChange>0, na.rm=TRUE) # Up 60
+sum(resOrdered$padj < 0.1 & resOrdered$log2FoldChange<0, na.rm=TRUE) # Down 47
+
+
+

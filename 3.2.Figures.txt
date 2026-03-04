@@ -1,0 +1,77 @@
+
+library("DESeq2")
+
+countData2 <- read.table("Merged_Abdel2023_DRG_Ctrl_Treat_exonic_gene_Jerry.xls",sep="\t",header=T,row.names=1)
+countData2[1:5,]
+
+colData2 <- data.frame(condition=c(rep("Ctrl",3),rep("Treat",3)),
+  row.names=c("Ctrl_rep1","Ctrl_rep2","Ctrl_rep3",
+   "Treat_rep1","Treat_rep2","Treat_rep3"))
+colData2
+
+dds <- DESeqDataSetFromMatrix(countData=countData2, colData=colData2, design=~condition)
+dds <- DESeq(dds)
+rld <- rlog(dds)
+
+res <- results(dds,contrast=c("condition","Treat","Ctrl"),alpha=0.05)
+resOrdered <- res[order(res$padj),]
+
+
+###############################
+##### PCA plot #####
+###############################
+result2 <- plotPCA(rld, intgroup=c("condition"),ntop = 1000, returnData = TRUE)
+ctrl <- result2[1:3,]
+treat <- result2[4:6,]
+
+print(plotPCA(rld, intgroup=c("condition"),ntop = 1000)) ## 76%   11% 
+
+pdf("Figure_PCA_DESeq2_Abdel2023_DRG.pdf")
+plot(ctrl$PC1,ctrl$PC2,xlim=c(-10,5),ylim=c(-4,4),pch=21, cex=3, lwd=2, bg="cyan3", col="black", xlab="Principal component 1 (76%)", ylab="Principal component 2 (11%)")
+points(treat$PC1,treat$PC2,pch=21,cex=3,lwd=2,bg="brown1", col="black")
+dev.off()
+
+
+result2
+#                   PC1        PC2 group condition       name
+# Ctrl_rep1  -8.7197353  0.2172493  Ctrl      Ctrl  Ctrl_rep1
+# Ctrl_rep2   1.7544781 -1.7008881  Ctrl      Ctrl  Ctrl_rep2
+# Ctrl_rep3   0.5296113 -1.3854820  Ctrl      Ctrl  Ctrl_rep3
+# Treat_rep1  1.9437715  0.4364769 Treat     Treat Treat_rep1
+# Treat_rep2  1.9305514  2.3255703 Treat     Treat Treat_rep2
+# Treat_rep3  2.5613230  0.1070736 Treat     Treat Treat_rep3
+
+
+
+
+###############################
+##### heatmap  #####
+###############################
+library("RColorBrewer")
+library("pheatmap")
+
+total <- as.data.frame(resOrdered)
+total[1:5,]
+total2 <- total[complete.cases(total),] ## Remove padj-NA rows
+
+diffgene <- total2[total2$padj<0.1,]
+
+dim(diffgene) 
+degs2 <- diffgene[order(-diffgene$log2FoldChange),]
+dim(degs2)
+
+
+cpm_counts <- round(fpm(dds, robust = TRUE),3) # default, median of ratios method
+
+deg_cpm <- cpm_counts[row.names(degs2),]
+dim(deg_cpm)
+
+deg_zscore <- t(scale(t(deg_cpm)))
+ 
+pdf("Plot/Heatmap_DEGs_zscore_Hs6st1_Nestin_Hippocampus_whole_gene.pdf")
+pheatmap(deg_zscore, color = colorRampPalette(rev(brewer.pal(n =5, name ="RdYlBu")))(100), breaks = seq(-1.5, 1.5, length.out = 100), cluster_cols = FALSE, cluster_rows=FALSE, show_rownames = FALSE)
+dev.off()
+
+
+
+
